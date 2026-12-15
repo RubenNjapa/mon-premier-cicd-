@@ -1,3 +1,5 @@
+name: Mon premier pipeline CI
+
 on:
   push:
     branches:
@@ -15,4 +17,4 @@ jobs:
         run: date
 
       - name: Afficher le contenu du dépôt
-        run: ls -la   
+        run: ls -la
