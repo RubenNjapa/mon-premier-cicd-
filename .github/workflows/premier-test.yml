@@ -1,4 +1,4 @@
-name: Mon premier pipeline CI
+name: Verification de mon site
 
 on:
   push:
@@ -6,15 +6,18 @@ on:
       - main
 
 jobs:
-  verification:
+  test:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Afficher un message
-        run: echo "Bonjour, mon premier pipeline CI !"
+      - name: Recuperer le code
+        uses: actions/checkout@v4
 
-      - name: Afficher la date
-        run: date
+      - name: Verifier index.html
+        run: test -f index.html
 
-      - name: Afficher le contenu du dépôt
-        run: ls -la
+      - name: Verifier le titre du site
+        run: grep -q "<title>" index.html
+
+      - name: Afficher le resultat
+        run: echo "Tous les tests sont reussis !"
