@@ -1,0 +1,18 @@
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Afficher un message
+        run: echo "Bonjour, mon premier pipeline CI !"
+
+      - name: Afficher la date
+        run: date
+
+      - name: Afficher le contenu du dépôt
+        run: ls -la   
