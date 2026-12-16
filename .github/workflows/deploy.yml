@@ -27,6 +27,12 @@ jobs:
       - name: Recuperer le code
         uses: actions/checkout@v4
 
+      - name: Test token          # ← ICI
+        run: |
+          curl -s -o /dev/null -w "%{http_code}" \
+            -H "Authorization: token ${{ secrets.MY_TOKEN }}" \
+            https://api.github.com/repos/RubenNjapa/mon-premier-cicd-  
+
       - name: Preparer GitHub Pages
         uses: actions/configure-pages@v5
 

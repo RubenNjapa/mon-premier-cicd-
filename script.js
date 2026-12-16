@@ -1,185 +1,271 @@
-// === Animation au scroll (Intersection Observer) ===
-const fadeElements = document.querySelectorAll('.fade-in');
 
-const observer = new IntersectionObserver((entries) => {
-    entries.forEach((entry, index) => {
-        if (entry.isIntersecting) {
-            setTimeout(() => {
-                entry.target.classList.add('visible');
-            }, index * 100);
-            observer.unobserve(entry.target);
+// ============================================
+// CONFIGURATION
+// ============================================
+
+// Remplace cette URL par l'adresse réelle de ton Worker Cloudflare.
+const API_URL = "https://github-actions-controller.ruben-waguela.workers.dev";
+
+const BRANCH = "main";
+const ALLOWED_WORKFLOWS = [
+    "premier-test.yml",
+    "deploy.yml"
+];
+
+const POLL_INTERVAL = 3000;
+const MAX_ATTEMPTS = 30;
+
+// ============================================
+// ÉLÉMENTS HTML
+// ============================================
+
+const statusText = document.getElementById("statusText");
+const statusDot = document.getElementById("statusDot");
+
+function updateStatus(message, color) {
+    if (statusText) statusText.textContent = message;
+    if (statusDot) statusDot.style.background = color;
+}
+
+// ============================================
+// DÉCLENCHEMENT D'UN WORKFLOW
+// ============================================
+
+async function triggerWorkflow(workflowFile, btnId) {
+    const btn = document.getElementById(btnId);
+
+    if (!btn || !ALLOWED_WORKFLOWS.includes(workflowFile)) {
+        updateStatus("❌ Workflow ou bouton invalide.", "#f85149");
+        return;
+    }
+
+    if (btn.disabled) return;
+
+    const originalText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "⏳ Déclenchement...";
+
+    updateStatus(
+        `Déclenchement de ${workflowFile}...`,
+        "#d29922"
+    );
+
+    // Date de référence pour identifier la nouvelle exécution.
+    const since = new Date().toISOString();
+
+    try {
+        const response = await fetch(`${API_URL}/dispatch`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                workflowFile,
+                branch: BRANCH
+            })
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            throw new Error(data.message || `Erreur HTTP ${response.status}`);
         }
-    });
-}, {
-    threshold: 0.15
-});
 
-fadeElements.forEach(el => observer.observe(el));
+        updateStatus(
+            `✅ ${workflowFile} déclenché. Suivi de l'exécution...`,
+            "#3fb950"
+        );
 
-// === Particules de fond ===
+        btn.textContent = "✅ Lancé";
+
+        await pollWorkflowStatus(workflowFile, since);
+
+    } catch (error) {
+        console.error("Erreur de déclenchement :", error);
+
+        updateStatus(
+            `❌ ${error.message}`,
+            "#f85149"
+        );
+
+        btn.textContent = "▶ Réessayer";
+
+    } finally {
+        btn.disabled = false;
+
+        if (btn.textContent === "⏳ Déclenchement...") {
+            btn.textContent = originalText;
+        }
+    }
+}
+
+// ============================================
+// SUIVI DU WORKFLOW
+// ============================================
+
+async function pollWorkflowStatus(workflowFile, since) {
+    let attempts = 0;
+    let runFound = false;
+
+    updateStatus(
+        `⏳ En attente du démarrage de ${workflowFile}...`,
+        "#d29922"
+    );
+
+    while (attempts < MAX_ATTEMPTS) {
+        attempts++;
+
+        try {
+            const params = new URLSearchParams({
+                workflowFile,
+                branch: BRANCH,
+                since
+            });
+
+            const response = await fetch(
+                `${API_URL}/status?${params.toString()}`
+            );
+
+            const data = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                throw new Error(data.message || `Erreur HTTP ${response.status}`);
+            }
+
+            if (data.run) {
+                runFound = true;
+
+                if (data.run.status === "completed") {
+                    if (data.run.conclusion === "success") {
+                        updateStatus(
+                            `✅ ${workflowFile} : terminé avec succès !`,
+                            "#3fb950"
+                        );
+                    } else {
+                        updateStatus(
+                            `❌ ${workflowFile} : échec (${data.run.conclusion || "inconnu"})`,
+                            "#f85149"
+                        );
+                    }
+
+                    return;
+                }
+
+                updateStatus(
+                    `⏳ ${workflowFile} : ${data.run.status}...`,
+                    "#d29922"
+                );
+            }
+
+        } catch (error) {
+            console.error("Erreur pendant le suivi :", error);
+
+            updateStatus(
+                `⚠️ Impossible de vérifier le statut : ${error.message}`,
+                "#d29922"
+            );
+        }
+
+        await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL));
+    }
+
+    if (!runFound) {
+        updateStatus(
+            "⏱️ Aucune exécution détectée. Vérifiez GitHub Actions.",
+            "#d29922"
+        );
+    } else {
+        updateStatus(
+            "⏱️ Le suivi a atteint sa limite. Vérifiez GitHub Actions.",
+            "#d29922"
+        );
+    }
+}
+
+// ============================================
+// ANIMATIONS FADE-IN
+// ============================================
+
+const fadeElements = document.querySelectorAll(".fade-in");
+
+if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry, index) => {
+            if (entry.isIntersecting) {
+                setTimeout(() => {
+                    entry.target.classList.add("visible");
+                }, index * 100);
+
+                observer.unobserve(entry.target);
+            }
+        });
+    }, { threshold: 0.15 });
+
+    fadeElements.forEach(element => observer.observe(element));
+} else {
+    fadeElements.forEach(element => element.classList.add("visible"));
+}
+
+// ============================================
+// PARTICULES DE FOND
+// ============================================
+
 function createParticles() {
-    const count = 20;
-    for (let i = 0; i < count; i++) {
-        const particle = document.createElement('div');
-        particle.classList.add('particle');
-        particle.style.left = Math.random() * 100 + 'vw';
-        particle.style.animationDuration = (10 + Math.random() * 20) + 's';
-        particle.style.animationDelay = (Math.random() * 15) + 's';
-        particle.style.width = (2 + Math.random() * 4) + 'px';
+    for (let i = 0; i < 20; i++) {
+        const particle = document.createElement("div");
+
+        particle.classList.add("particle");
+        particle.style.left = Math.random() * 100 + "vw";
+        particle.style.animationDuration =
+            (10 + Math.random() * 20) + "s";
+        particle.style.animationDelay =
+            (Math.random() * 15) + "s";
+        particle.style.width =
+            (2 + Math.random() * 4) + "px";
         particle.style.height = particle.style.width;
+
         document.body.appendChild(particle);
     }
 }
 
 createParticles();
 
-// === Effet de parallaxe léger sur le header ===
-const header = document.querySelector('.header');
+// ============================================
+// EFFET DE FRAPPE DU TITRE
+// ============================================
 
-window.addEventListener('scroll', () => {
-    const scrolled = window.pageYOffset;
-    if (header && scrolled < header.offsetHeight) {
-        header.style.transform = `translateY(${scrolled * 0.3}px)`;
-        header.style.opacity = 1 - (scrolled / header.offsetHeight) * 0.5;
-    }
-});
+const title = document.querySelector(".header-title");
 
-// === Typing effect sur le titre ===
-const title = document.querySelector('.header-title');
 if (title) {
-    const text = title.textContent;
-    title.textContent = '';
-    let charIndex = 0;
+    const originalTitle = title.textContent;
+    title.textContent = "";
 
-    function typeWriter() {
-        if (charIndex < text.length) {
-            title.textContent += text.charAt(charIndex);
-            charIndex++;
-            setTimeout(typeWriter, 50);
+    let index = 0;
+
+    setTimeout(function type() {
+        if (index < originalTitle.length) {
+            title.textContent += originalTitle[index++];
+            setTimeout(type, 50);
         }
-    }
-
-    setTimeout(typeWriter, 500);
+    }, 500);
 }
 
-// === Effet ripple sur les boutons ===
-document.querySelectorAll('.pipeline-btn').forEach(btn => {
-    btn.addEventListener('click', function (e) {
-        e.preventDefault();
-        const ripple = document.createElement('span');
-        ripple.style.cssText = `
-            position: absolute;
-            border-radius: 50%;
-            background: rgba(255,255,255,0.4);
-            width: 10px;
-            height: 10px;
-            left: ${e.offsetX}px;
-            top: ${e.offsetY}px;
-            transform: translate(-50%, -50%);
-            animation: ripple 0.6s ease-out forwards;
-            pointer-events: none;
-        `;
-        this.appendChild(ripple);
-        setTimeout(() => ripple.remove(), 600);
+// ============================================
+// EFFET TILT 3D
+// ============================================
 
-        // Ouvre le lien après l'animation
-        setTimeout(() => {
-            window.open(this.href, '_blank');
-        }, 300);
+document.querySelectorAll(".section").forEach(section => {
+    section.addEventListener("mousemove", event => {
+        const rect = section.getBoundingClientRect();
+
+        const x = (event.clientX - rect.left) / rect.width - 0.5;
+        const y = (event.clientY - rect.top) / rect.height - 0.5;
+
+        section.style.transform =
+            `perspective(1000px) rotateY(${x * 4}deg) rotateX(${-y * 4}deg)`;
+    });
+
+    section.addEventListener("mouseleave", () => {
+        section.style.transform = "";
     });
 });
-
-// Animation ripple (injectée dynamiquement)
-const style = document.createElement('style');
-style.textContent = `
-    @keyframes ripple {
-        to {
-            width: 300px;
-            height: 300px;
-            opacity: 0;
-        }
-    }
-`;
-document.head.appendChild(style);
-
-// === Statut du pipeline (simulation) ===
-const statusDot = document.getElementById('statusDot');
-const statusText = document.getElementById('statusText');
-
-if (statusDot && statusText) {
-    // Simuler un cycle de build
-    const statuses = [
-        { text: 'build en cours...', color: '#d29922' },
-        { text: 'tests en cours...', color: '#d29922' },
-        { text: 'déploiement...', color: '#d29922' },
-        { text: 'succès ✅', color: '#3fb950' }
-    ];
-
-    let i = 0;
-    setInterval(() => {
-        statusText.textContent = statuses[i].text;
-        statusDot.style.background = statuses[i].color;
-        i = (i + 1) % statuses.length;
-    }, 3000);
-}
-
-// === Effet de tilt 3D sur les sections ===
-document.querySelectorAll('.section').forEach(section => {
-    section.addEventListener('mousemove', (e) => {
-        const rect = section.getBoundingClientRect();
-        const x = (e.clientX - rect.left) / rect.width - 0.5;
-        const y = (e.clientY - rect.top) / rect.height - 0.5;
-        section.style.transform = `perspective(1000px) rotateY(${x * 4}deg) rotateX(${-y * 4}deg)`;
-    });
-
-    section.addEventListener('mouseleave', () => {
-        section.style.transform = 'perspective(1000px) rotateY(0) rotateX(0)';
-    });
-});   
-
-
-// === Déclenchement des workflows via l'API GitHub ===
-const OWNER = 'RubenNjapa';
-const REPO = 'mon-premier-cicd';
-const BRANCH = 'main';
-
-async function triggerWorkflow(workflowFile) {
-    const token = document.getElementById('ghToken').value.trim();
-    const statusText = document.getElementById('statusText');
-    const statusDot = document.getElementById('statusDot');
-
-    if (!token) {
-        statusText.textContent = '⚠️ Entre ton token GitHub';
-        statusDot.style.background = '#d29922';
-        return;
-    }
-
-    statusText.textContent = `⏳ Déclenchement de ${workflowFile}...`;
-    statusDot.style.background = '#d29922';
-
-    try {
-        const res = await fetch(
-            `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${workflowFile}/dispatches`,
-            {
-                method: 'POST',
-                headers: {
-                    'Authorization': `token ${token}`,
-                    'Accept': 'application/vnd.github+json'
-                },
-                body: JSON.stringify({ ref: BRANCH })
-            }
-        );
-
-        if (res.status === 204) {
-            statusText.textContent = `✅ ${workflowFile} déclenché avec succès !`;
-            statusDot.style.background = '#3fb950';
-        } else {
-            const err = await res.json().catch(() => ({}));
-            statusText.textContent = `❌ Erreur ${res.status} : ${err.message || 'inconnue'}`;
-            statusDot.style.background = '#f85149';
-        }
-    } catch (e) {
-        statusText.textContent = `❌ Erreur réseau : ${e.message}`;
-        statusDot.style.background = '#f85149';
-    }
-}   

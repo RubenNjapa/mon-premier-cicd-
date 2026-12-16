@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -18,13 +19,13 @@
         </div>
     </header>
 
-    <div class="container">
+    <main class="container">
 
-        <div class="section fade-in">
+        <section class="section fade-in">
             <h2><span class="step">1</span> Résumé du travail</h2>
             <p>Ce TP couvre la mise en place complète d'une chaîne d'intégration et de déploiement continus (CI/CD) avec GitHub Actions :</p>
             <ul class="check-list">
-                <li>Création d'un dépôt GitHub <code>mon-premier-cicd</code></li>
+                <li>Création d'un dépôt GitHub <code>mon-premier-cicd-</code></li>
                 <li>Mise en place d'un pipeline <strong>CI</strong> (vérification du code)</li>
                 <li>Mise en place d'un pipeline <strong>CD</strong> (déploiement sur GitHub Pages)</li>
                 <li>Test de détection d'erreurs (suppression de <code>index.html</code>)</li>
@@ -41,40 +42,25 @@
                 <div class="arch-arrow">→</div>
                 <div class="arch-box highlight">GitHub Pages</div>
             </div>
-        </div>
+        </section>
 
-        <div class="section fade-in">
+        <section class="section fade-in">
             <h2><span class="step">2</span> Pipeline CI — <code>premier-test.yml</code></h2>
             <p>Le pipeline CI vérifie automatiquement que le code est correct à chaque push :</p>
             <table class="commands-table">
-                <tr>
-                    <th>Commande</th>
-                    <th>Fonction</th>
-                </tr>
-                <tr>
-                    <td>actions/checkout@v4</td>
-                    <td>Récupère les fichiers du dépôt dans le runner</td>
-                </tr>
-                <tr>
-                    <td>test -f index.html</td>
-                    <td>Vérifie que le fichier <code>index.html</code> existe</td>
-                </tr>
-                <tr>
-                    <td>grep -q "&lt;title&gt;" index.html</td>
-                    <td>Vérifie que la balise <code>&lt;title&gt;</code> est présente</td>
-                </tr>
-                <tr>
-                    <td>echo "..."</td>
-                    <td>Affiche un message de confirmation</td>
-                </tr>
+                <tr><th>Commande</th><th>Fonction</th></tr>
+                <tr><td>actions/checkout@v4</td><td>Récupère les fichiers du dépôt dans le runner</td></tr>
+                <tr><td>test -f index.html</td><td>Vérifie que le fichier <code>index.html</code> existe</td></tr>
+                <tr><td>grep -q "&lt;title&gt;" index.html</td><td>Vérifie que la balise <code>&lt;title&gt;</code> est présente</td></tr>
+                <tr><td>echo "..."</td><td>Affiche un message de confirmation</td></tr>
             </table>
             <ul class="check-list">
                 <li>Si <code>index.html</code> existe → pipeline <strong>vert</strong> ✅</li>
                 <li class="fail">Si <code>index.html</code> est supprimé → pipeline <strong>rouge</strong> ❌</li>
             </ul>
-        </div>
+        </section>
 
-        <div class="section fade-in">
+        <section class="section fade-in">
             <h2><span class="step">3</span> Pipeline CD — <code>deploy.yml</code></h2>
             <p>Le pipeline CD publie automatiquement le site sur GitHub Pages :</p>
             <ul class="check-list">
@@ -84,34 +70,31 @@
                 <li>Déploiement sur GitHub Pages</li>
             </ul>
             <p>Le site est accessible à l'adresse :</p>
-            <pre><code>https://RubenNjapa.github.io/mon-premier-cicd/</code></pre>
-        </div>
+            <pre><code>https://RubenNjapa.github.io/mon-premier-cicd-/</code></pre>
+        </section>
 
-        <div class="section pipeline-section fade-in">
-    <h2><span class="step">4</span> 🎯 Lancer les pipelines</h2>
-    <p>Les pipelines se déclenchent automatiquement à chaque <code>git push</code>. Pour les relancer manuellement :</p>
+        <section class="section pipeline-section fade-in">
+            <h2><span class="step">4</span> 🎯 Lancer les pipelines</h2>
+            <p>Cliquez sur un bouton pour déclencher le pipeline directement depuis cette page. Le statut s'affiche en temps réel ci-dessous.</p>
 
-    <div class="token-input">
-        <label for="ghToken">GitHub Token (PAT) :</label>
-        <input type="password" id="ghToken" placeholder="ghp_xxxxxxxxxxxx">
-    </div>
+            <div class="btn-group">
+                <button class="pipeline-btn" id="btnCI"
+                    onclick="triggerWorkflow('premier-test.yml', 'btnCI')">
+                    ▶ Lancer le pipeline CI
+                </button>
+                <button class="pipeline-btn cd" id="btnCD"
+                    onclick="triggerWorkflow('deploy.yml', 'btnCD')">
+                    ▶ Lancer le pipeline CD
+                </button>
+            </div>
 
-    <div class="btn-group">
-        <button class="pipeline-btn" id="btnCI" onclick="triggerWorkflow('premier-test.yml')">
-            ▶ Lancer le pipeline CI
-        </button>
-        <button class="pipeline-btn cd" id="btnCD" onclick="triggerWorkflow('deploy.yml')">
-            ▶ Lancer le pipeline CD
-        </button>
-    </div>
+            <div class="pipeline-status" role="status" aria-live="polite">
+                <div class="status-dot" id="statusDot"></div>
+                <span id="statusText">Prêt — cliquez sur un bouton pour lancer un pipeline</span>
+            </div>
+        </section>
 
-    <div class="pipeline-status">
-        <div class="status-dot" id="statusDot"></div>
-        <span id="statusText">Prêt</span>
-    </div>
-</div>   
-
-        <div class="section fade-in">
+        <section class="section fade-in">
             <h2><span class="step">5</span> Le format YAML</h2>
             <p>Les fichiers de workflow utilisent le format YAML. Règles essentielles :</p>
             <ul class="check-list">
@@ -121,9 +104,9 @@
                 <li>Le tiret <code>-</code> définit un élément de liste</li>
                 <li>Une erreur d'indentation = pipeline qui ne se lance pas</li>
             </ul>
-        </div>
+        </section>
 
-        <div class="section fade-in">
+        <section class="section fade-in">
             <h2><span class="step">6</span> Récapitulatif</h2>
             <div class="tags">
                 <span class="tag">Dépôt Git</span>
@@ -134,20 +117,22 @@
                 <span class="tag">Intégration Continue</span>
             </div>
             <p class="recap-text">
-                Principe : chaque modification poussée sur le dépôt est <strong>automatiquement</strong> vérifiée (CI) puis déployée (CD).
+                Principe : chaque modification poussée sur le dépôt est
+                <strong>automatiquement</strong> vérifiée (CI) puis déployée (CD).
                 Aucune intervention manuelle n'est nécessaire pour publier le site.
             </p>
-        </div>
+        </section>
 
-    </div>
+    </main>
 
-    <div class="footer">
-        <a href="https://github.com/RubenNjapa/mon-premier-cicd" target="_blank" class="footer-link">
+    <footer class="footer">
+        <a href="https://github.com/RubenNjapa/mon-premier-cicd-"
+           target="_blank" rel="noopener noreferrer" class="footer-link">
             📂 Voir le projet sur GitHub
         </a>
         <p>TP Hébergement — IUT Blois — 2025/2026</p>
-    </div>
+    </footer>
 
     <script src="script.js"></script>
 </body>
-</html>   
+</html>
