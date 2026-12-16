@@ -7,25 +7,11 @@ const ALLOWED_WORKFLOWS = [
     "deploy.yml"
 ];
 
-// ----------------------------------------
-// CONFIGURATION CORS
-// ----------------------------------------
-
-function getAllowedOrigins(env) {
-    return (env.ALLOWED_ORIGIN || "")
-        .split(",")
-        .map(origin => origin.trim())
-        .filter(Boolean);
-}
-
-function corsHeaders(origin, allowedOrigins) {
-    const isAllowed = allowedOrigins.includes(origin);
-
+function corsHeaders(origin, allowedOrigin) {
     return {
-        "Access-Control-Allow-Origin": isAllowed ? origin : "null",
+        "Access-Control-Allow-Origin": origin === allowedOrigin ? origin : "null",
         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type",
-        "Access-Control-Max-Age": "86400",
         "Vary": "Origin"
     };
 }
@@ -33,10 +19,10 @@ function corsHeaders(origin, allowedOrigins) {
 export default {
     async fetch(request, env) {
         const origin = request.headers.get("Origin") || "";
-        const allowedOrigins = getAllowedOrigins(env);
+        const allowedOrigin = env.ALLOWED_ORIGIN;
 
         const headers = {
-            ...corsHeaders(origin, allowedOrigins),
+            ...corsHeaders(origin, allowedOrigin),
             "Content-Type": "application/json"
         };
 
@@ -47,31 +33,19 @@ export default {
             });
         }
 
-        // ----------------------------------------
-        // PRÉREQUIS ET CORS
-        // ----------------------------------------
-
         if (request.method === "OPTIONS") {
-            if (!allowedOrigins.includes(origin)) {
-                return new Response(null, { status: 403 });
-            }
-
             return new Response(null, {
                 status: 204,
                 headers
             });
         }
 
-        if (!allowedOrigins.includes(origin)) {
-            return json({
-                message: "Origine non autorisée."
-            }, 403);
+        if (!allowedOrigin || origin !== allowedOrigin) {
+            return json({ message: "Origine non autorisée." }, 403);
         }
 
         if (!env.GITHUB_TOKEN) {
-            return json({
-                message: "Token GitHub absent côté serveur."
-            }, 500);
+            return json({ message: "Token GitHub absent côté serveur." }, 500);
         }
 
         const githubHeaders = {
@@ -80,43 +54,24 @@ export default {
             "X-GitHub-Api-Version": "2022-11-28"
         };
 
-        // ----------------------------------------
-        // TRAITEMENT DES REQUÊTES
-        // ----------------------------------------
-
         try {
             const url = new URL(request.url);
 
-            // ========================================
-            // 1. DÉCLENCHEMENT D'UN WORKFLOW
-            // ========================================
+            // ----------------------------------------
+            // DÉCLENCHEMENT
+            // ----------------------------------------
 
-            if (
-                url.pathname === "/dispatch" &&
-                request.method === "POST"
-            ) {
-                let body;
+            if (url.pathname === "/dispatch" && request.method === "POST") {
+                const body = await request.json();
 
-                try {
-                    body = await request.json();
-                } catch {
-                    return json({
-                        message: "Le corps de la requête JSON est invalide."
-                    }, 400);
-                }
-
-                const { workflowFile, branch } = body || {};
+                const { workflowFile, branch } = body;
 
                 if (!ALLOWED_WORKFLOWS.includes(workflowFile)) {
-                    return json({
-                        message: "Workflow non autorisé."
-                    }, 400);
+                    return json({ message: "Workflow non autorisé." }, 400);
                 }
 
                 if (branch !== "main") {
-                    return json({
-                        message: "Branche non autorisée."
-                    }, 400);
+                    return json({ message: "Branche non autorisée." }, 400);
                 }
 
                 const githubUrl =
@@ -129,77 +84,39 @@ export default {
                         ...githubHeaders,
                         "Content-Type": "application/json"
                     },
-                    body: JSON.stringify({
-                        ref: branch
-                    })
+                    body: JSON.stringify({ ref: branch })
                 });
 
-                // Récupération du véritable message GitHub
                 if (!response.ok) {
-                    const errorText = await response.text();
-
-                    console.error("Erreur GitHub Dispatch:", {
-                        status: response.status,
-                        body: errorText
-                    });
-
-                    let githubError = {};
-
-                    try {
-                        githubError = JSON.parse(errorText);
-                    } catch {
-                        // La réponse GitHub n'est pas du JSON.
-                    }
+                    const error = await response.json().catch(() => ({}));
 
                     return json({
-                        message: githubError.message ||
-                            "GitHub a refusé le déclenchement.",
-                        githubStatus: response.status,
-                        githubError: errorText || null,
-                        documentationUrl:
-                            githubError.documentation_url || null
+                        message: error.message || "GitHub a refusé le déclenchement.",
+                        githubStatus: response.status
                     }, response.status);
                 }
 
                 return json({
                     success: true,
-                    message: "Workflow déclenché.",
-                    workflow: workflowFile,
-                    branch: branch
+                    message: "Workflow déclenché."
                 });
             }
 
-            // ========================================
-            // 2. CONSULTATION DU STATUT
-            // ========================================
+            // ----------------------------------------
+            // CONSULTATION DU STATUT
+            // ----------------------------------------
 
-            if (
-                url.pathname === "/status" &&
-                request.method === "GET"
-            ) {
-                const workflowFile =
-                    url.searchParams.get("workflowFile");
-
-                const branch =
-                    url.searchParams.get("branch");
-
-                const since =
-                    url.searchParams.get("since");
+            if (url.pathname === "/status" && request.method === "GET") {
+                const workflowFile = url.searchParams.get("workflowFile");
+                const branch = url.searchParams.get("branch");
+                const since = url.searchParams.get("since");
 
                 if (!ALLOWED_WORKFLOWS.includes(workflowFile)) {
-                    return json({
-                        message: "Workflow non autorisé."
-                    }, 400);
+                    return json({ message: "Workflow non autorisé." }, 400);
                 }
 
-                if (
-                    branch !== "main" ||
-                    !since ||
-                    Number.isNaN(Date.parse(since))
-                ) {
-                    return json({
-                        message: "Paramètres invalides."
-                    }, 400);
+                if (branch !== "main" || !since || Number.isNaN(Date.parse(since))) {
+                    return json({ message: "Paramètres invalides." }, 400);
                 }
 
                 const githubUrl =
@@ -212,26 +129,10 @@ export default {
                 });
 
                 if (!response.ok) {
-                    const errorText = await response.text();
-
-                    console.error("Erreur GitHub Status:", {
-                        status: response.status,
-                        body: errorText
-                    });
-
-                    let githubError = {};
-
-                    try {
-                        githubError = JSON.parse(errorText);
-                    } catch {
-                        // Réponse non JSON.
-                    }
+                    const error = await response.json().catch(() => ({}));
 
                     return json({
-                        message: githubError.message ||
-                            "Impossible de consulter GitHub Actions.",
-                        githubStatus: response.status,
-                        githubError: errorText || null
+                        message: error.message || "Impossible de consulter GitHub Actions."
                     }, response.status);
                 }
 
@@ -252,20 +153,11 @@ export default {
                 });
             }
 
-            // ========================================
-            // 3. ROUTE INCONNUE
-            // ========================================
-
-            return json({
-                message: "Route introuvable."
-            }, 404);
+            return json({ message: "Route introuvable." }, 404);
 
         } catch (error) {
-            console.error("Erreur interne Worker:", error);
-
             return json({
-                message: error.message ||
-                    "Erreur interne du serveur."
+                message: error.message || "Erreur interne du serveur."
             }, 500);
         }
     }
