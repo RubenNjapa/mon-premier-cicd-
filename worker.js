@@ -87,7 +87,7 @@ export default {
                     body: JSON.stringify({ ref: branch })
                 });
 
-                if (response.status !== 204) {
+                if (!response.ok) {
                     const error = await response.json().catch(() => ({}));
 
                     return json({
