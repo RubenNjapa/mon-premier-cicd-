@@ -136,3 +136,50 @@ document.querySelectorAll('.section').forEach(section => {
         section.style.transform = 'perspective(1000px) rotateY(0) rotateX(0)';
     });
 });   
+
+
+// === Déclenchement des workflows via l'API GitHub ===
+const OWNER = 'RubenNjapa';
+const REPO = 'mon-premier-cicd';
+const BRANCH = 'main';
+
+async function triggerWorkflow(workflowFile) {
+    const token = document.getElementById('ghToken').value.trim();
+    const statusText = document.getElementById('statusText');
+    const statusDot = document.getElementById('statusDot');
+
+    if (!token) {
+        statusText.textContent = '⚠️ Entre ton token GitHub';
+        statusDot.style.background = '#d29922';
+        return;
+    }
+
+    statusText.textContent = `⏳ Déclenchement de ${workflowFile}...`;
+    statusDot.style.background = '#d29922';
+
+    try {
+        const res = await fetch(
+            `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${workflowFile}/dispatches`,
+            {
+                method: 'POST',
+                headers: {
+                    'Authorization': `token ${token}`,
+                    'Accept': 'application/vnd.github+json'
+                },
+                body: JSON.stringify({ ref: BRANCH })
+            }
+        );
+
+        if (res.status === 204) {
+            statusText.textContent = `✅ ${workflowFile} déclenché avec succès !`;
+            statusDot.style.background = '#3fb950';
+        } else {
+            const err = await res.json().catch(() => ({}));
+            statusText.textContent = `❌ Erreur ${res.status} : ${err.message || 'inconnue'}`;
+            statusDot.style.background = '#f85149';
+        }
+    } catch (e) {
+        statusText.textContent = `❌ Erreur réseau : ${e.message}`;
+        statusDot.style.background = '#f85149';
+    }
+}   

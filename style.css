@@ -391,3 +391,37 @@ pre code {
     width: 300px;
     height: 300px;
 }   
+
+
+
+
+
+
+.token-input {
+    margin: 15px 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.token-input label {
+    color: #8b949e;
+    font-size: 0.9rem;
+    white-space: nowrap;
+}
+
+.token-input input {
+    flex: 1;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 6px;
+    padding: 10px 14px;
+    color: #c9d1d9;
+    font-family: 'Consolas', monospace;
+    font-size: 0.9rem;
+}
+
+.token-input input:focus {
+    outline: none;
+    border-color: #58a6ff;
+}   

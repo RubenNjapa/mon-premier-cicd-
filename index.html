@@ -88,24 +88,28 @@
         </div>
 
         <div class="section pipeline-section fade-in">
-            <h2><span class="step">4</span> 🎯 Lancer les pipelines</h2>
-            <p>Les pipelines se déclenchent automatiquement à chaque <code>git push</code>. Pour les consulter ou les relancer manuellement :</p>
-            <div class="btn-group">
-                <a class="pipeline-btn" href="https://github.com/RubenNjapa/mon-premier-cicd/actions/workflows/premier-test.yml" target="_blank">
-                    ▶ Lancer le pipeline CI
-                </a>
-                <a class="pipeline-btn cd" href="https://github.com/RubenNjapa/mon-premier-cicd/actions/workflows/deploy.yml" target="_blank">
-                    ▶ Lancer le pipeline CD
-                </a>
-                <a class="pipeline-btn deploy" href="https://github.com/RubenNjapa/mon-premier-cicd/actions" target="_blank">
-                    📋 Voir tous les workflows
-                </a>
-            </div>
-            <div class="pipeline-status">
-                <div class="status-dot" id="statusDot"></div>
-                <span>Statut actuel : <strong id="statusText">en attente du prochain push</strong></span>
-            </div>
-        </div>
+    <h2><span class="step">4</span> 🎯 Lancer les pipelines</h2>
+    <p>Les pipelines se déclenchent automatiquement à chaque <code>git push</code>. Pour les relancer manuellement :</p>
+
+    <div class="token-input">
+        <label for="ghToken">GitHub Token (PAT) :</label>
+        <input type="password" id="ghToken" placeholder="ghp_xxxxxxxxxxxx">
+    </div>
+
+    <div class="btn-group">
+        <button class="pipeline-btn" id="btnCI" onclick="triggerWorkflow('premier-test.yml')">
+            ▶ Lancer le pipeline CI
+        </button>
+        <button class="pipeline-btn cd" id="btnCD" onclick="triggerWorkflow('deploy.yml')">
+            ▶ Lancer le pipeline CD
+        </button>
+    </div>
+
+    <div class="pipeline-status">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">Prêt</span>
+    </div>
+</div>   
 
         <div class="section fade-in">
             <h2><span class="step">5</span> Le format YAML</h2>
